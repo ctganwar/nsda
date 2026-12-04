@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SICIP Certificate Server</title>
+    <title>NSDA Server</title>
 
     <style>
         body {
@@ -81,7 +81,7 @@
 
 <script>
 const SERVER = "https://anwar.tail6ab506.ts.net";
-const HEALTH_URL = SERVER + "health";
+const HEALTH_URL = SERVER + "/health";
 
 async function checkServer() {
     const loading = document.getElementById("loading");
@@ -113,7 +113,7 @@ async function checkServer() {
         window.location.replace(SERVER);
 
     } catch (error) {
-        console.error("SICIP server check failed:", error);
+        console.error("NSDA server check failed:", error);
         loading.style.display = "none";
         offline.style.display = "block";
     } finally {
