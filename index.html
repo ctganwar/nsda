@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NSDA Server</title>
-
     <style>
         body {
             margin: 0;
@@ -15,7 +14,6 @@
             align-items: center;
             min-height: 100vh;
         }
-
         .box {
             background: white;
             width: 90%;
@@ -25,25 +23,21 @@
             border-radius: 15px;
             box-shadow: 0 5px 25px rgba(0,0,0,0.12);
         }
-
         #loading {
             font-size: 20px;
             color: #333;
+            line-height: 1.7;
         }
-
         #offline {
             display: none;
         }
-
         #offline h2 {
             color: #d32f2f;
         }
-
         #offline p {
             color: #555;
             line-height: 1.7;
         }
-
         button {
             margin-top: 15px;
             padding: 10px 25px;
@@ -56,75 +50,130 @@
         }
     </style>
 </head>
-
 <body>
-
 <div class="box">
-
     <div id="loading">
         ⏳ সার্ভারের সাথে সংযোগ করা হচ্ছে...
     </div>
-
     <div id="offline">
         <h2>⚠️ সার্ভার বন্ধ আছে</h2>
-
-        <p>
-            "ফেনী কারিগরি প্রশিক্ষণ কেন্দ্র </p>
-
+        <p id="offline-text">ফেনী কারিগরি প্রশিক্ষণ কেন্দ্রের NSDA সার্ভারটি এখন বন্ধ আছে। কিছুক্ষণ পর আবার চেষ্টা করুন।</p>
         <button onclick="checkServer()">
             🔄 আবার চেষ্টা করুন
         </button>
     </div>
-
 </div>
 
-
 <script>
-const SERVER = "https://anwar.tail6ab506.ts.net";
-const HEALTH_URL = SERVER + "/health";
+// ডেস্কটপ সার্ভার (Tailscale Funnel) — আগের NSDA gateway-র ঠিকানাই।
+const SERVER = "https://anwar.tail6ab506.ts.net/";
+
+// ════════════════════════════════════════════════════════════════════
+// ★★★ GAS deploy করার পর শুধু এই এক জায়গায় GAS-এর লিংক বসান ★★★
+// উদাহরণ: const GAS_URL = "https://script.google.com/macros/s/AKfyc.../exec";
+// খালি ("") থাকলে বিকল্প সার্ভার চলবে না — ডেস্কটপ বন্ধ থাকলে
+// "সার্ভার বন্ধ আছে" পাতা দেখাবে, অ্যাডমিন প্যানেলও খুলবে না।
+// ════════════════════════════════════════════════════════════════════
+const GAS_URL = "";
+
+const HEALTH_URL = SERVER + "health";
+const PARAMS = new URLSearchParams(window.location.search);
+const PAGE = PARAMS.get("page");
+
+// page ছাড়া বাকি ?... অংশ (যেমন রেফারেন্স নম্বর) গন্তব্যেও পাঠানো হবে
+function extraQuery() {
+    const p = new URLSearchParams(window.location.search);
+    p.delete("page");
+    const s = p.toString();
+    return s ? "?" + s : "";
+}
+
+function withQuery(url) {
+    const qs = window.location.search;
+    if (!qs) return url;
+    return url + (url.includes("?") ? "&" + qs.slice(1) : qs);
+}
+
+// ডেস্কটপ চালু থাকলে কোথায় যাবে:
+//   (কিছু না)   -> মূল পাতা (ভর্তি/নিবন্ধন ফর্ম)
+//   ?page=user  -> /admin?user=1 (NSDA-তে স্টাফ লগইন অ্যাডমিন পাতাতেই)
+//   ?page=my    -> মূল পাতায় ?page=my সহ (আমার আবেদন)
+//   ?page=rpl   -> /rpl (RPL নিবন্ধন ফর্ম)
+//   ?page=admin -> এখানে আসে না; অ্যাডমিন সবসময় GAS-এ (নিচে দেখুন),
+//                  কারণ ডেস্কটপ অ্যাডমিন শুধু Tailnet-এ খোলে, Funnel দিয়ে আসে না।
+function desktopTarget() {
+    if (PAGE === "user") {
+        const extra = extraQuery();
+        return SERVER + "admin?user=1" + (extra ? "&" + extra.slice(1) : "");
+    }
+    if (PAGE === "rpl") return SERVER + "rpl" + extraQuery();
+    return withQuery(SERVER); // মূল ফর্ম ও ?page=my সহ বাকি সব
+}
+
+function gasReady() {
+    return GAS_URL.startsWith("https://script.google.com/");
+}
+
+function showOffline(text) {
+    document.getElementById("loading").style.display = "none";
+    if (text) document.getElementById("offline-text").textContent = text;
+    document.getElementById("offline").style.display = "block";
+}
+
+// অ্যাডমিন প্যানেল: ?page=admin থাকলে সরাসরি GAS অ্যাডমিন প্যানেল —
+// মূল সার্ভার চালু থাকলেও, কারণ ডেস্কটপ অ্যাডমিন Funnel দিয়ে আসে না।
+if (PAGE === "admin") {
+    if (gasReady()) {
+        document.getElementById("loading").textContent =
+            "বিকল্প সার্ভারের অ্যাডমিন প্যানেলে নেওয়া হচ্ছে...";
+        window.location.replace(withQuery(GAS_URL));
+    } else {
+        showOffline("অ্যাডমিন প্যানেলের বিকল্প সার্ভার (GAS) এখনো বসানো হয়নি। " +
+            "gateway ফাইলে GAS_URL বসানোর পর এখান থেকে অ্যাডমিন প্যানেল খুলবে। " +
+            "ততক্ষণ ডেস্কটপের মূল সার্ভার (Tailnet) থেকে অ্যাডমিন প্যানেল ব্যবহার করুন।");
+    }
+}
 
 async function checkServer() {
+    if (PAGE === "admin") return; // অ্যাডমিন উপরে ঠিক হয়ে গেছে
     const loading = document.getElementById("loading");
     const offline = document.getElementById("offline");
-
+    loading.textContent = "⏳ সার্ভারের সাথে সংযোগ করা হচ্ছে...";
     loading.style.display = "block";
     offline.style.display = "none";
-
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
-
+    const timeout = setTimeout(() => controller.abort(), 5000);
     try {
         const response = await fetch(HEALTH_URL, {
             cache: "no-store",
             signal: controller.signal
         });
-
         if (!response.ok) {
             throw new Error("HTTP " + response.status);
         }
-
         const data = await response.json();
-
         if (data.status !== "ok") {
             throw new Error("Health check failed");
         }
-
-        // সার্ভার সচল হলে মূল সার্টিফিকেট পেজে যাবে
-        window.location.replace(SERVER);
-
+        // সার্ভার সচল হলে ডেস্কটপের পাতায় যাবে
+        window.location.replace(desktopTarget());
     } catch (error) {
         console.error("NSDA server check failed:", error);
-        loading.style.display = "none";
-        offline.style.display = "block";
+        if (gasReady()) {
+            // Funnel বন্ধ — Google Apps Script কপিতে পাঠানো হচ্ছে
+            // (?page=user / ?page=my / ?page=rpl যেমন আছে তেমনই যাবে)
+            loading.textContent = "মূল সার্ভার বন্ধ আছে। বিকল্প সার্ভারে নেওয়া হচ্ছে...";
+            setTimeout(() => window.location.replace(withQuery(GAS_URL)), 1200);
+        } else {
+            showOffline();
+        }
     } finally {
         clearTimeout(timeout);
     }
 }
-
-checkServer();
+if (PAGE !== "admin") {
+    checkServer();
+}
 </script>
-
-
-
 </body>
-  </html>
+</html>
